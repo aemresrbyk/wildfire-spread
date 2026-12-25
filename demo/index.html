@@ -110,10 +110,11 @@ const TEXT = {
     code: "Kod, yöntem ve sonuçlar (İngilizce)", zoomIn: "Yakınlaştır", zoomOut: "Uzaklaştır", osm: "katkıda bulunanlar",
   },
 };
-// The visitor's own choice first, then the language of the browser
+// ?lang= in the address first, then the visitor's own choice, then the language of the browser
 let saved = null;
 try { saved = localStorage.getItem("lang"); } catch {}
-let lang = TEXT[saved] ? saved : (navigator.language || "").startsWith("tr") ? "tr" : "en";
+const asked = new URLSearchParams(location.search).get("lang");
+let lang = TEXT[asked] ? asked : TEXT[saved] ? saved : (navigator.language || "").startsWith("tr") ? "tr" : "en";
 const t = key => TEXT[lang][key];
 
 // A live prediction whose day has passed is not shown any more
