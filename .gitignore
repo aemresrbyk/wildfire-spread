@@ -4,6 +4,7 @@ models/
 *.tfrecord*
 *.keras
 *.zip
+demo/live.js
 
 # Python
 __pycache__/

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wildfire spread in Türkiye: prediction and reality</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1f2421; --soft:#5b645f; --line:#d9ddd6; --paper:#fbfbf8; --accent:#a63d00; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns:330px 1fr; color:var(--ink); background:var(--paper);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  aside { padding:20px; overflow:auto; border-right:1px solid var(--line); }
+  h1 { font-size:20px; line-height:1.25; margin:0 0 8px; }
+  p { margin:0 0 14px; color:var(--soft); }
+  label, legend { font-weight:600; display:block; margin-bottom:6px; padding:0; }
+  select, button { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  select { width:100%; }
+  button { cursor:pointer; min-width:44px; }
+  button:disabled { opacity:.4; cursor:default; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .days { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 0; }
+  .days span { text-align:center; font-variant-numeric:tabular-nums; }
+  fieldset { border:0; margin:0 0 14px; padding:0; }
+  fieldset label { font-weight:400; margin:0; padding:4px 0; cursor:pointer; }
+  ul { list-style:none; margin:0 0 14px; padding:0; }
+  li { display:flex; align-items:center; gap:8px; padding:2px 0; }
+  i { width:16px; height:16px; border-radius:3px; flex:none; }
+  .ramp { height:12px; border-radius:3px; margin-bottom:4px; background:linear-gradient(90deg,rgba(122,1,119,0),#c51b8a 50%,#49006a); }
+  .ends { display:flex; justify-content:space-between; font-size:13px; color:var(--soft); margin-bottom:14px; }
+  #facts { font-variant-numeric:tabular-nums; border-top:1px solid var(--line); padding-top:12px; margin-bottom:14px; }
+  .warn { border:1px solid var(--accent); border-radius:6px; padding:10px 12px; color:var(--ink); font-size:14px; }
+  #map { height:100%; }
+  .leaflet-image-layer { image-rendering:pixelated; }
+  @media (max-width:760px) { body { grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } #map { grid-row:1; } aside { border:0; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Where will the fire be tomorrow?</h1>
+  <p>Past wildfires in Türkiye. The model never saw the year of the fire it predicts here.</p>
+  <p class="warn"><strong>Research demo.</strong> Do not use it during a real fire. In an emergency in Türkiye, call 112.</p>
+  <label for="fire">Fire</label>
+  <select id="fire"></select>
+  <div class="days"><button id="prev" aria-label="Previous day">←</button><span id="day" aria-live="polite"></span><button id="next" aria-label="Next day">→</button></div>
+  <fieldset id="views"><legend>Show</legend>
+    <label><input type="radio" name="view" value="today"> Burning today</label>
+    <label><input type="radio" name="view" value="score"> Prediction for tomorrow</label>
+    <label><input type="radio" name="view" value="burned"> What really burned</label>
+    <label><input type="radio" name="view" value="check" checked> Prediction against reality</label>
+  </fieldset>
+  <div id="legend"></div>
+  <div id="facts"></div>
+  <p>One square is about 1 km. Fires are seen by the MODIS satellites, so small or cloud-covered fires can be missing.</p>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="live.js"></script>
+<script>
+const FIRES = [...(window.LIVE || []), ...window.FIRES], $ = id => document.getElementById(id);
+const COLORS = { today:[230,85,13], burned:[166,30,20], hit:[0,114,178], miss:[213,60,0], alarm:[240,200,40] };
+const map = L.map("map").setView([37.5, 30], 7);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { maxZoom:14, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+let fire = 0, day = 0, overlay, frame;
+
+const scores = d => d.values || (d.values = Uint8Array.from(atob(d.score), c => c.charCodeAt(0)));
+
+function paint(d, view) {
+  const canvas = Object.assign(document.createElement("canvas"), { width:64, height:64 });
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(64, 64), s = scores(d);
+  const today = new Set(d.today), burned = new Set(d.burned || []);
+  const put = (i, c, a) => img.data.set([...c, a], i * 4);
+  for (let i = 0; i < 4096; i++) {
+    const yes = s[i] > 127;
+    if (view === "today" && today.has(i)) put(i, COLORS.today, 220);
+    if (view === "burned" && burned.has(i)) put(i, COLORS.burned, 220);
+    if (view === "score" && s[i] > 12) {
+      const t = s[i] / 255, a = [197,27,138], b = [73,0,106], k = Math.max(0, (t - .5) * 2);
+      put(i, a.map((v, j) => v + (b[j] - v) * k), Math.min(225, 450 * t));
+    }
+    if (view === "check") {
+      if (yes && burned.has(i)) put(i, COLORS.hit, 215);
+      else if (burned.has(i)) put(i, COLORS.miss, 215);
+      else if (yes) put(i, COLORS.alarm, 200);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+const key = (c, text) => `<li><i style="background:rgb(${COLORS[c]})"></i>${text}</li>`;
+const LEGENDS = {
+  today: `<ul>${key("today", "Burning today")}</ul>`,
+  burned: `<ul>${key("burned", "Burned the next day")}</ul>`,
+  score: `<div class="ramp"></div><div class="ends"><span>unlikely</span><span>limit</span><span>likely</span></div>`,
+  check: `<ul>${key("hit", "Predicted, and it burned")}${key("miss", "Burned, but not predicted")}${key("alarm", "Predicted, but did not burn")}</ul>`,
+};
+
+function show(move) {
+  const f = FIRES[fire], d = f.days[day], live = !d.burned;
+  for (const r of document.querySelectorAll("[name=view]")) r.disabled = live && ["burned", "check"].includes(r.value);
+  let picked = document.querySelector("[name=view]:checked");
+  if (picked.disabled) { picked = document.querySelector("[value=score]"); picked.checked = true; }
+  if (overlay) overlay.remove();
+  if (frame) frame.remove();
+  overlay = L.imageOverlay(paint(d, picked.value), d.bounds, { alt: picked.parentNode.textContent.trim() }).addTo(map);
+  frame = L.rectangle(d.bounds, { color:"#1f2421", weight:1, fill:false, interactive:false }).addTo(map);
+  if (move) map.fitBounds(d.bounds);
+  $("legend").innerHTML = LEGENDS[picked.value];
+  $("day").innerHTML = `Prediction for<br><strong>${d.target}</strong>`;
+  $("prev").disabled = day === 0;
+  $("next").disabled = day === f.days.length - 1;
+  const s = scores(d), burned = new Set(d.burned || []), unknown = new Set(d.unknown || []);
+  const yes = [...s.keys()].filter(i => s[i] > 127 && !unknown.has(i)), hits = yes.filter(i => burned.has(i)).length;
+  $("facts").innerHTML = `Burning today: ${d.today.length} squares<br>Predicted for tomorrow: ${yes.length}` +
+    (live ? "" : `<br>Really burned: ${burned.size}<br>Of these, predicted: ${hits}`);
+}
+
+FIRES.forEach((f, i) => $("fire").add(new Option(f.name, i)));
+$("fire").onchange = e => { fire = +e.target.value; day = 0; show(true); };
+$("prev").onclick = () => { day--; show(); };
+$("next").onclick = () => { day++; show(); };
+$("views").onchange = () => show();
+const start = FIRES.findIndex(f => f.name.startsWith("Manavgat") && f.days.length > 3);
+if (!(window.LIVE || []).length && start >= 0) { fire = start; $("fire").value = start; }
+show(true);
+</script>
+</body>
+</html>

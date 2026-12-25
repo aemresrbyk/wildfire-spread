@@ -170,3 +170,29 @@ config.json
 | `stats` | `(min, max, mean, std)` for each scaled layer |
 
 See [usage.md](usage.md) for code that loads and runs these models.
+
+## 8. Data for Türkiye (notebook 04)
+
+**Finding fires.** MOD14A1 fire pixels are grouped into events that are close in space and time. Pixels outside the country and places that burn in about a third of the years or more (factories, stubble) are removed. An event needs at least 5 detections on at least 2 days, mostly on natural vegetation.
+
+**Sources.** GRIDMET covers only the United States, so weather comes from ERA5-Land and drought from TerraClimate (which had no data for 2025, so that layer is empty there). `erc` has no equivalent and is left empty, which is 0 after scaling. The California fires of 2021-2024 are built twice, once from each set of sources, to measure what this change costs.
+
+| Set | Samples | Fires | Years |
+|---|---|---|---|
+| Türkiye | 133 | 76 | 2012-2025 |
+| Spain and Portugal | 714 | 408 | 2012-2024 |
+| Italy | 230 | 159 | 2012-2024 |
+| Greece | 165 | 82 | 2012-2024 |
+| California (two versions) | 400 | 134 | 2021-2024 |
+
+**Extra layers.** Vegetation type, burns of the previous 5 years, and the weather of the target day. The last one is measured weather, so it acts as a perfect forecast.
+
+## 9. Fine-tuning (notebook 05)
+
+- Each of the 3 US models is trained for 8 more epochs with AdamW at a learning rate of 0.0001, with random flips. Batch normalization keeps the statistics learned on US data.
+- Extra layers enter through new weights in the first convolution that start at 0, so the model starts exactly as good as before.
+- ERA5-Land wind is multiplied by 2.01, the ratio to GRIDMET measured in California. This made no real difference to the scores.
+- Years are held out in 4 groups (2012-2016, 2017-2020, 2021, 2022-2024), in all countries at once, because a Greek and a Turkish fire can share a tile. The threshold for a group is chosen on the other groups.
+- Uncertainty comes from redrawing whole fires 1,000 times.
+
+The final models and their `config.json` are saved in `models/turkiye/`. The file has one more key, `wind_ratio`, and its `input_order` lists 25 channels.

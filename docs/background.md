@@ -6,7 +6,7 @@ Every summer, large wildfires burn along the Aegean and Mediterranean coasts of 
 
 Physical fire-spread simulators exist, but they need detailed fuel maps and careful setup for each fire. A learned model works the other way: it looks at thousands of past fires seen from satellites and learns, from today's fire, weather and terrain, which pixels tend to burn the next day. It is fast and needs only data that is available everywhere.
 
-The open question this project works towards is: **does a model trained on fires in the United States work in Türkiye?** Public training data of this kind exists for the United States. If a US model transfers, or can be adapted with a small number of Turkish fires, the same approach becomes usable where far less labelled data exists.
+The question this project asks is: **does a model trained on fires in the United States work in Türkiye?** Public training data of this kind exists for the United States. If a US model transfers, or can be adapted with a small number of Turkish fires, the same approach becomes usable where far less labelled data exists.
 
 ## Why these choices
 
@@ -44,19 +44,39 @@ What did help, in both runs, was training 3 models with the chosen setting and a
 
 On the test set the 3-model average reached AUC-PR 0.288 (precision 28.4%, recall 50.6%), against 0.278 for a single model with the original setting from the same run. A bootstrap over the test samples put the gain between 0.005 and 0.0155. The gain is small but consistent.
 
+### Step 4: collect fires in Türkiye (notebook 04)
+
+The weather, drought and `erc` layers of the US data do not exist for Türkiye, so global products replaced them. To separate "the weather data is different" from "Türkiye is different", California fires the model had never seen were built with both sources.
+
+The first search in Türkiye found few fires that lasted more than a day. Spain, Portugal, Italy and Greece were added because their climate and vegetation are closer to Türkiye than most of the US.
+
+### Step 5: test and fine-tune (notebook 05)
+
+The change of source cost almost nothing (0.363 to 0.360 in California). In Türkiye the unchanged model scored 0.201 against 0.091 for the baseline.
+
+Five kinds of training were compared on held-out years. The best, fine-tuning on all Mediterranean fires with extra layers, reached 0.221. On the fires of 2025, used only once, it scored 0.197 against 0.194 for the unchanged model: no measurable gain. Its F1 was higher (0.292 against 0.248).
+
+The idea for the extra layers came from the public description of the fire-risk system of OGM, the Turkish forest service. They made no clear difference here (0.221 with, 0.217 without).
+
+### Step 6: map and live prediction
+
+A small web page shows past fires, the predictions and what really burned. A script makes the same kind of prediction for fires burning now.
+
 ## What was learned
 
 - The U-Net finds about half of the pixels that burn the next day. A bit more than one in four of its "will burn" pixels actually burns.
 - The model overfits quickly. Common remedies (augmentation, regularisation, other losses) did not help on this data, so more tuning on the same data is unlikely to pay off much.
 - Results move with training luck. The single U-Net scored 0.266 on the test set in notebook 02 and 0.278 in notebook 03, and running notebook 03 twice changed which setting came first. Differences smaller than about 0.005 in AUC-PR should not be trusted.
 - 16-bit maths and compiled training steps made training about 3.5 times faster, which made the comparison in step 3 possible on a free GPU.
+- A US model carries over to Türkiye in part: it ranks pixels about twice as well as the baseline, but a yes/no map from it is hardly better than "same as today".
+- A gain on held-out years can vanish on a new year. Keeping 2025 aside showed that.
 
-## What comes next
+## What could come next
 
-1. **Data for Türkiye.** Build samples in the same format from past fires in İzmir, Muğla and Antalya with Google Earth Engine. The main difficulty is that the original weather, drought and `erc` layers come from GRIDMET, which covers only the contiguous United States. They must be replaced with global products (for example ERA5-Land for weather), and the effect of the replacement must be measured on US data first. Otherwise a drop in score on Turkish fires could not be explained.
-2. **Test and fine-tune.** Compare on the same Turkish test fires: the baseline, the US model unchanged, and the US model after fine-tuning on Turkish training fires. Data will be split by fire event, not by day, since days of the same fire are not independent.
-3. **Map demo.** A simple web map showing today's fire, the prediction and what really burned, for a few past fires.
+1. **More fires.** The Turkish test set is too small to measure small gains. Each summer adds a few more.
+2. **Finer fire maps.** VIIRS sees fires at 375 m and would catch smaller fires than MODIS, but the model would have to be trained again.
+3. **A real test of the live script** during a fire season, with the predictions stored and scored the next day.
 
 ## Limits
 
-This is a research and learning project. The model has only been tested on US fires from 2012-2020, its precision is low, and it must not be used to make decisions during a real fire.
+This is a research and learning project. Its precision is low, the Turkish test set is small, and it must not be used to make decisions during a real fire.

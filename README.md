@@ -2,7 +2,7 @@
 
 Predicting where a wildfire will burn tomorrow from today's fire map, weather and terrain, using satellite data and a small U-Net.
 
-The project is software only and trains on a free Google Colab GPU.
+The model is trained on fires in the United States and then tested and fine-tuned on fires in **Türkiye**. The project is software only and trains on a free Google Colab GPU.
 
 ![Predictions on test fires](images/predictions.png)
 
@@ -13,11 +13,11 @@ The project is software only and trains on a free Google Colab GPU.
 - [x] Explore the data and reproduce the paper's persistence baseline
 - [x] Train a U-Net that beats the baseline
 - [x] Test improvements one at a time
-- [ ] Collect past fires in Türkiye (İzmir, Muğla, Antalya) with Google Earth Engine
-- [ ] Test the US-trained model on them, then fine-tune it
-- [ ] Map demo
+- [x] Collect past fires in Türkiye and other Mediterranean countries with Google Earth Engine
+- [x] Test the US-trained model on them, then fine-tune it
+- [x] Map demo, and a script that predicts for fires burning now
 
-The question behind the next steps: **does a model trained on fires in the United States work in Türkiye?**
+The question behind the project: **does a model trained on fires in the United States work in Türkiye?** Short answer: partly. It ranks the pixels at risk clearly better than "same as today", but less well than in the US, and fine-tuning has not brought a proven improvement.
 
 ## How it works
 
@@ -46,7 +46,29 @@ Measured on the 1,689 test samples of the dataset, which were never used for tra
 
 Accuracy is not reported: only about 1% of pixels are fire, so a model that always says "no fire" would already be 98.9% accurate.
 
+### Türkiye
+
+133 samples from 76 fires in western and southern Türkiye, 2012-2025. Whole years are held out in turn, so a model is never scored on a year it was trained on. The year 2025 was scored once, after every choice was made.
+
+| Method | 2012-2024: F1 | 2012-2024: AUC-PR | 2025: F1 | 2025: AUC-PR |
+|---|---|---|---|---|
+| Same as today (persistence) | 0.291 | 0.091 | 0.275 | 0.083 |
+| US model, unchanged | 0.296 | 0.201 | 0.248 | 0.194 |
+| US model, fine-tuned on Mediterranean fires | 0.327 | 0.221 | 0.292 | 0.197 |
+
+![Predictions on Turkish fires](images/turkiye_predictions.png)
+
+*Five of the largest Turkish fires. Blue is water.*
+
+- **The US model transfers in part.** Its AUC-PR is about twice the baseline, but at a fixed threshold its F1 is no better than the baseline.
+- **Fine-tuning is not proven to help.** The gain in AUC-PR on 2012-2024 has a 95% range of +0.001 to +0.051, and the setting was the best of five. On 2025 the gain disappears (-0.034 to +0.032), but 21 samples from 16 fires cannot settle the question.
+- **The weather source is not the problem.** On the same California fires of 2021-2024 the model scores 0.363 with the US weather data and 0.360 with the global data used for Türkiye.
+- **The fires are real.** 58 of the 65 Turkish events since 2016 also appear in the burnt-area records of EFFIS, the European forest fire service.
+- AUC-PR depends on how much of the area burns, so compare it only within a column, not with the US table above.
+
 ### What helped and what did not
+
+These experiments use the US data.
 
 Validation AUC-PR, mean of 2 random starts. Each row adds one change to the row before it.
 
@@ -74,25 +96,36 @@ Validation AUC-PR, mean of 2 random starts. Each row adds one change to the row 
 
 ## Notebooks
 
-Run them in order. Each one downloads the data itself, so they also work on their own. The saved notebooks include the outputs and plots of the runs behind the results above.
+Run them in order. The first three download the data themselves, so they also work on their own. Notebook 5 needs the results of notebooks 3 and 4. The saved notebooks include the outputs and plots of the runs behind the results above.
 
 | Notebook | What it does | GPU |
 |---|---|---|
 | [`01_explore_data.ipynb`](notebooks/01_explore_data.ipynb) | Looks at the layers, counts how rare fire is, measures the baseline | No |
 | [`02_train_unet.ipynb`](notebooks/02_train_unet.ipynb) | Trains and evaluates one U-Net (about 8 minutes on a T4) | Yes |
 | [`03_improve_model.ipynb`](notebooks/03_improve_model.ipynb) | Compares improvements, builds the final model (about 30 minutes on a T4) | Yes |
+| [`04_collect_turkiye.ipynb`](notebooks/04_collect_turkiye.ipynb) | Finds past fires in Türkiye, Spain, Portugal, Italy, Greece and California and builds samples in the same format. Needs a free Earth Engine account | No |
+| [`05_test_in_turkiye.ipynb`](notebooks/05_test_in_turkiye.ipynb) | Tests and fine-tunes the model on Turkish fires (about 1 hour 40 minutes on a laptop) | No |
 
 To run one: open [Google Colab](https://colab.research.google.com), choose **File → Upload notebook**, pick the file, choose a GPU under **Runtime → Change runtime type** for notebooks 2 and 3, then **Runtime → Run all**. Everything needed is already installed in Colab. To run locally, use `pip install -r requirements.txt`.
 
 Notebook 3 saves the final model as `wildfire_models.zip`. Colab deletes it when the session ends, so download it and unzip it into a `models/` folder here. Git ignores that folder. [docs/usage.md](docs/usage.md) shows how to load it.
 
+## Map demo
+
+`demo/index.html` shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. Run `python -m http.server 8000 --directory demo` and open http://localhost:8000. The background map needs an internet connection.
+
+`python live/predict.py` predicts for fires burning now, from open satellite and weather data, and adds them to the same map. It was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
+
 ## Repository layout
 
 ```
-notebooks/   the three notebooks, with their outputs
+notebooks/   the five notebooks, with their outputs
+demo/        map of past fires
+live/        prediction for fires burning now
 docs/        architecture, usage and background
 images/      figures used in this README
-models/      trained models (not in git, created by notebook 3)
+models/      trained models (not in git, created by notebooks 3 and 5)
+data/        collected fires (not in git, created by notebook 4)
 ```
 
 ## Data
@@ -101,9 +134,11 @@ models/      trained models (not in git, created by notebook 3)
 
 > F. Huot, R. L. Hu, N. Goyal, T. Sankar, M. Ihme, Y.-F. Chen. *Next Day Wildfire Spread: A Machine Learning Data Set to Predict Wildfire Spreading from Remote-Sensing Data.* [arXiv:2112.02447](https://arxiv.org/abs/2112.02447)
 
+Notebook 4 builds its samples from public Earth Engine datasets: MODIS (fire, land cover, burnt area), VIIRS (vegetation), SRTM, GPWv4, ERA5-Land, GRIDMET and TerraClimate. The live script uses NASA FIRMS and [Open-Meteo](https://open-meteo.com). The check of the fires uses [EFFIS](https://forest-fire.emergency.copernicus.eu).
+
 ## Limits
 
-This is a research and learning project. The model has only been tested on US fires, and its precision is low. Do not use it to make decisions during a real fire.
+This is a research and learning project. The precision is low: in Türkiye about one in four or five pixels predicted to burn really burns. The Turkish test set is small, and almost half of its samples come from the summer of 2021. MODIS sees fires at 1 km, so small, short or cloud-covered fires are missing. Do not use it to make decisions during a real fire.
 
 ## License
 

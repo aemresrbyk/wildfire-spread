@@ -14,7 +14,14 @@ This is the intended way. Colab already has every package installed, and its fre
 | `02_train_unet.ipynb` | About 8 minutes | One U-Net, test scores, `wildfire_unet.keras` |
 | `03_improve_model.ipynb` | About 30 minutes | Comparison table, final ensemble, test scores, `wildfire_models.zip` |
 
-Each notebook downloads the dataset itself with `kagglehub`, so they can be run on their own and in any order.
+Notebooks 04 and 05 do not need a GPU:
+
+| Notebook | Where | Output |
+|---|---|---|
+| `04_collect_turkiye.ipynb` | Colab, about 20 minutes. Needs a Google Cloud project registered for [Earth Engine](https://earthengine.google.com) (free for noncommercial use); put its name in the first code cell | `turkiye_data.zip`: unzip it into `data/` |
+| `05_test_in_turkiye.ipynb` | On your computer, about 1 hour 40 minutes on an Apple M5. Needs `data/` and `models/` | Test scores, `models/turkiye/`, predictions for the map |
+
+Notebooks 01 to 03 download the dataset themselves with `kagglehub`, so they can be run on their own and in any order.
 
 Colab deletes its files when the session ends. Download `wildfire_models.zip` from the folder icon on the left as soon as notebook 03 finishes, and unzip it into a `models/` folder in this repository. Git ignores that folder.
 
@@ -78,6 +85,27 @@ for x, y in tf.data.TFRecordDataset(test_files).map(prepare).batch(128).take(1):
 
 - `score` holds a fire score between 0 and 1 for every pixel. `fire_tomorrow` is the yes/no answer at the threshold chosen on validation data.
 - In `y`, `-1` marks pixels whose real outcome is unknown. Leave them out when you score the predictions.
+
+## The map demo
+
+Run `python -m http.server 8000 --directory demo` and open http://localhost:8000 in a browser. To rebuild its data after running notebook 05:
+
+```bash
+python demo/build.py
+```
+
+Every prediction on the map comes from a model that was not trained on the year of that fire.
+
+## Predict for fires burning now
+
+```bash
+python live/predict.py                   # fires seen in the last 24 hours
+python live/predict.py --at 36.93 31.47  # an imaginary fire, to try it
+```
+
+This needs `data/turkiye_static.npz` and `models/turkiye/`, but no account or key. It covers 35.8-40.2 N, 26-37 E. Fires come from NASA FIRMS and weather from Open-Meteo, and the result appears at the top of the list in the map. Reload the page to see it.
+
+The inputs differ a little from those used in training: the weather is a forecast from another source, vegetation is a monthly average, and the drought and past-burn layers are empty. The accuracy of live predictions **has not been measured**. Do not use them during a real fire.
 
 ## Use the models on other data
 
