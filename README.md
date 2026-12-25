@@ -1,5 +1,7 @@
 # Wildfire Spread
 
+**[Open the map of past fires](https://aemresrbyk.github.io/wildfire-spread/)**
+
 Predicting where a wildfire will burn tomorrow from today's fire map, weather and terrain, using satellite data and a small U-Net.
 
 The model is trained on fires in the United States and then tested and fine-tuned on fires in **Türkiye**. The project is software only and trains on a free Google Colab GPU.
@@ -112,9 +114,9 @@ Notebook 3 saves the final model as `wildfire_models.zip`. Colab deletes it when
 
 ## Map demo
 
-`demo/index.html` shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. Run `python -m http.server 8000 --directory demo` and open http://localhost:8000. The background map needs an internet connection.
+The [map](https://aemresrbyk.github.io/wildfire-spread/) shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. To see it on your own computer, run `python -m http.server 8000 --directory demo` and open http://localhost:8000.
 
-`python live/predict.py` predicts for fires burning now, from open satellite and weather data, and adds them to the same map. It was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
+`python live/predict.py` predicts for fires burning now, from open satellite and weather data, and adds them to the map on your own computer. `python live/score.py` later compares these predictions with what really burned. It was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
 
 ## Repository layout
 

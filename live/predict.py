@@ -3,48 +3,29 @@
     python live/predict.py                    fires seen by the MODIS satellites in the last 24 hours
     python live/predict.py --at 36.93 31.47   an imaginary fire at this place, to try the script
 
+Predictions for real fires are also saved in live/log/, so that live/score.py can check them later.
 The result is written to demo/live.js and appears at the top of the list in the map (demo/index.html).
 Needs data/turkiye_static.npz (notebook 04) and models/turkiye/ (notebook 05). No account or key is needed.
 RESEARCH ONLY: do not use this during a real fire.
 """
 import argparse
 import base64
-import csv
-import io
 import json
 import os
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 import numpy as np
 import tensorflow as tf
+from satellite import download, fire_pixels, load_static
 
 ROOT = Path(__file__).resolve().parent.parent
-FIRMS = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_24h.csv"
 WEATHER = "https://api.open-meteo.com/v1/forecast"
 # On 41 fire days in Türkiye (2022-2025), ERA5-Land wind was 0.91 times the wind of Open-Meteo (median).
 # The model was trained on ERA5-Land wind times wind_ratio, so the wind here needs both factors.
 OPEN_METEO_TO_ERA5 = 0.91
 SIZE, GRID = 64, 4        # the weather is asked at GRID x GRID points of a tile, about 20 km apart as in training
-
-
-def download(url):
-    with urllib.request.urlopen(url, timeout=60) as answer:
-        return answer.read().decode()
-
-
-def current_fires(static):
-    """Row and column of every fire pixel of the last 24 hours, without low-confidence detections."""
-    rows = []
-    for f in csv.DictReader(io.StringIO(download(FIRMS))):
-        r = int((static["north"] - float(f["latitude"])) / static["step"])
-        c = int((float(f["longitude"]) - static["west"]) / static["step"])
-        height, width = static["elevation"].shape
-        if 0 <= r < height and 0 <= c < width and float(f["confidence"]) >= 30 and static["landcover"][r, c] <= 10:
-            rows.append((r, c))
-    return np.array(sorted(set(rows))).reshape(-1, 2)
 
 
 def tiles(fires, shape):
@@ -117,7 +98,7 @@ def main():
     parser.add_argument("--at", nargs=2, type=float, metavar=("LAT", "LON"), help="imaginary fire at this place")
     args = parser.parse_args()
 
-    static = {k: v if v.ndim else float(v) for k, v in np.load(ROOT / "data/turkiye_static.npz").items()}
+    static = load_static()
     today = datetime.now(timezone.utc).date()
     if args.at:
         r, c = int((static["north"] - args.at[0]) / static["step"]), int((args.at[1] - static["west"]) / static["step"])
@@ -125,7 +106,8 @@ def main():
             parser.error("this place is outside the map (35.8-40.2 N, 26-37 E)")
         fires = np.array([(r + a, c + b) for a in (0, 1) for b in (0, 1, 2)])
     else:
-        fires = current_fires(static)
+        fires = fire_pixels(static, "24h", min_confidence=30)
+        fires = fires[static["landcover"][fires[:, 0], fires[:, 1]] <= 10]    # natural vegetation only
     print(f"{len(fires)} burning pixels")
 
     config = json.load(open(ROOT / "models/turkiye/config.json"))
@@ -147,12 +129,18 @@ def main():
         shown = np.where(score < t, score / t * 0.5, 0.5 + (score - t) / (1 - t) * 0.5)
         span = SIZE * static["step"]
         label = "Imaginary fire" if args.at else "Now"
-        live.append({"name": f"{label}: {north - span / 2:.2f} N, {west + span / 2:.2f} E", "days": [{
+        live.append({"name": f"{label}: {north - span / 2:.2f} N, {west + span / 2:.2f} E", "corner": corner, "days": [{
             "target": (today + timedelta(1)).isoformat(), "bounds": [[north - span, west], [north, west + span]],
             "today": np.flatnonzero(burning).tolist(), "score": base64.b64encode(np.round(shown * 255).astype("uint8").tobytes()).decode()}]})
         print(f"{live[-1]['name']}: {int(burning.sum())} pixels burning, {int((score > t).sum())} predicted for tomorrow, "
               f"wind tomorrow {wind:.1f} m/s")
     (ROOT / "demo/live.js").write_text("window.LIVE = " + json.dumps(live) + ";\n")
+    if live and not args.at:
+        log = ROOT / f"live/log/{today + timedelta(1)}.json"
+        log.parent.mkdir(exist_ok=True)
+        made = datetime.now(timezone.utc).isoformat(timespec="minutes")
+        log.write_text(json.dumps({"made": made, "target": str(today + timedelta(1)), "fires": live}))
+        print(f"Saved in live/log/{log.name}")
     print("Written to demo/live.js" if live else "No fires on the map right now.")
 
 

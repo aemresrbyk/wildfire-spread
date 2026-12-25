@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Past wildfires in Türkiye: what a small U-Net predicted for the next day, and what really burned.">
 <title>Wildfire spread in Türkiye: prediction and reality</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -18,6 +19,8 @@
   select { width:100%; }
   button { cursor:pointer; min-width:44px; }
   button:disabled { opacity:.4; cursor:default; }
+  a { color:var(--accent); }
+  .leaflet-container a { color:#0078a8; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .days { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 0; }
   .days span { text-align:center; font-variant-numeric:tabular-nums; }
@@ -52,6 +55,7 @@
   <div id="legend"></div>
   <div id="facts"></div>
   <p>One square is about 1 km. Fires are seen by the MODIS satellites, so small or cloud-covered fires can be missing.</p>
+  <p><a href="https://github.com/aemresrbyk/wildfire-spread">Code, method and results</a></p>
 </aside>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
