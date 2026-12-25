@@ -1,0 +1,22 @@
+# Data and trained models
+data/
+models/
+*.tfrecord*
+*.keras
+*.zip
+
+# Python
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+
+# Credentials
+.env
+*credentials*.json
+
+# System
+.DS_Store
+
+# Private notes
+NEXT_STEPS.md
+old_turkish/
