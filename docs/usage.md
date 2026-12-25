@@ -103,15 +103,17 @@ python live/predict.py                   # fires seen in the last 24 hours
 python live/predict.py --at 36.93 31.47  # an imaginary fire, to try it
 ```
 
-This needs `data/turkiye_static.npz` and `models/turkiye/`, but no account or key. It covers 35.8-40.2 N, 26-37 E. Fires come from NASA FIRMS and weather from Open-Meteo, and the result appears at the top of the list in the map. Reload the page to see it.
+GitHub does this every evening at about 21:40 in Türkiye ([`pages.yml`](../.github/workflows/pages.yml)), so you only need these commands to try it yourself.
 
-**Check the predictions.** Every prediction for a real fire is saved in `live/log/`. A day or more later, run
+This needs `data/turkiye_static.npz` and `models/turkiye/`, but no account or key. Both are in `turkiye_live.zip` on the [releases page](https://github.com/aemresrbyk/wildfire-spread/releases): unzip it in the project folder. It covers 35.8-40.2 N, 26-37 E. Fires come from NASA FIRMS and weather from Open-Meteo, and the result appears at the top of the list in the map. Reload the page to see it.
+
+**Check the predictions.** Every run is saved in `live/log/` (on GitHub: the `live-log` branch; the scores are in the summary of each run under **Actions**). A day or more later, run
 
 ```bash
 python live/score.py
 ```
 
-It looks up which pixels the satellites saw burning on the predicted day and compares the model with "same as today". The open satellite file goes back only 7 days, so run it at least every few days. During the fire season, run `predict.py` once a day, in the evening, when the afternoon satellite pass is in.
+It looks up which pixels the satellites saw burning on the predicted day and compares the model with "same as today". The open satellite file goes back only 7 days, so run it at least every few days.
 
 The inputs differ a little from those used in training: the weather is a forecast from another source, vegetation is a monthly average, and the drought and past-burn layers are empty. The accuracy of live predictions **has not been measured**. Do not use them during a real fire.
 

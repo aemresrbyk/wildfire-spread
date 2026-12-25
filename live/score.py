@@ -52,6 +52,7 @@ def measures(predicted, burned):
 
 def main():
     logs = {p: json.loads(p.read_text()) for p in sorted((ROOT / "live/log").glob("*.json"))}
+    logs = {p: log for p, log in logs.items() if log["fires"]}    # days without a fire have nothing to score
     add_what_burned(logs, load_static())
     done = {log["target"]: pixels_of(log) for log in logs.values() if "burned" in log}
     if not done:

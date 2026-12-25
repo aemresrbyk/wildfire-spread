@@ -5,6 +5,7 @@ models/
 *.keras
 *.zip
 demo/live.js
+live/log/
 
 # Python
 __pycache__/

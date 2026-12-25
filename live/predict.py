@@ -3,7 +3,8 @@
     python live/predict.py                    fires seen by the MODIS satellites in the last 24 hours
     python live/predict.py --at 36.93 31.47   an imaginary fire at this place, to try the script
 
-Predictions for real fires are also saved in live/log/, so that live/score.py can check them later.
+Every run except the imaginary ones is also saved in live/log/, so that live/score.py can check it later.
+GitHub runs this once a day, see .github/workflows/pages.yml.
 The result is written to demo/live.js and appears at the top of the list in the map (demo/index.html).
 Needs data/turkiye_static.npz (notebook 04) and models/turkiye/ (notebook 05). No account or key is needed.
 RESEARCH ONLY: do not use this during a real fire.
@@ -128,17 +129,16 @@ def main():
         t = config["threshold"]
         shown = np.where(score < t, score / t * 0.5, 0.5 + (score - t) / (1 - t) * 0.5)
         span = SIZE * static["step"]
-        label = "Imaginary fire" if args.at else "Now"
-        live.append({"name": f"{label}: {north - span / 2:.2f} N, {west + span / 2:.2f} E", "corner": corner, "days": [{
+        live.append({"lat": round(north - span / 2, 2), "lon": round(west + span / 2, 2), "imaginary": bool(args.at), "corner": corner, "days": [{
             "target": (today + timedelta(1)).isoformat(), "bounds": [[north - span, west], [north, west + span]],
             "today": np.flatnonzero(burning).tolist(), "score": base64.b64encode(np.round(shown * 255).astype("uint8").tobytes()).decode()}]})
-        print(f"{live[-1]['name']}: {int(burning.sum())} pixels burning, {int((score > t).sum())} predicted for tomorrow, "
+        print(f"{live[-1]['lat']} N, {live[-1]['lon']} E: {int(burning.sum())} pixels burning, {int((score > t).sum())} predicted for tomorrow, "
               f"wind tomorrow {wind:.1f} m/s")
-    (ROOT / "demo/live.js").write_text("window.LIVE = " + json.dumps(live) + ";\n")
-    if live and not args.at:
+    made = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    (ROOT / "demo/live.js").write_text(f"window.LIVE = {json.dumps(live)};\nwindow.LIVE_MADE = {json.dumps(made)};\n")
+    if not args.at:
         log = ROOT / f"live/log/{today + timedelta(1)}.json"
         log.parent.mkdir(exist_ok=True)
-        made = datetime.now(timezone.utc).isoformat(timespec="minutes")
         log.write_text(json.dumps({"made": made, "target": str(today + timedelta(1)), "fires": live}))
         print(f"Saved in live/log/{log.name}")
     print("Written to demo/live.js" if live else "No fires on the map right now.")

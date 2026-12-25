@@ -114,9 +114,9 @@ Notebook 3 saves the final model as `wildfire_models.zip`. Colab deletes it when
 
 ## Map demo
 
-The [map](https://aemresrbyk.github.io/wildfire-spread/) shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. To see it on your own computer, run `python -m http.server 8000 --directory demo` and open http://localhost:8000.
+The [map](https://aemresrbyk.github.io/wildfire-spread/) shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. It is available in Turkish and English. To see it on your own computer, run `python -m http.server 8000 --directory demo` and open http://localhost:8000.
 
-`python live/predict.py` predicts for fires burning now, from open satellite and weather data, and adds them to the map on your own computer. `python live/score.py` later compares these predictions with what really burned. It was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
+`python live/predict.py` predicts for fires burning now, from open satellite and weather data. `python live/score.py` later compares these predictions with what really burned. GitHub runs both every evening, adds new predictions to the map and keeps them on the [`live-log`](https://github.com/aemresrbyk/wildfire-spread/tree/live-log) branch. So far it was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
 
 ## Repository layout
 

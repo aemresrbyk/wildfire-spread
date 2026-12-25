@@ -1,25 +1,64 @@
-# Publishes the demo folder at https://aemresrbyk.github.io/wildfire-spread/
-name: Publish the map
+# Once a day: predicts for the fires burning now, scores earlier predictions, and publishes the map.
+# The predictions are kept on the branch "live-log". Models and static maps come from the release "models-v1".
+name: Daily prediction and map
 on:
+  schedule:
+    - cron: "40 18 * * *"      # 21:40 in Türkiye, after the afternoon pass of the satellites
   push:
     branches: [main]
-    paths: [demo/**, .github/workflows/pages.yml]
+    paths: [demo/**, live/**, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write              # to save the predictions
   pages: write
   id-token: write
 concurrency: pages
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: live-log
+          path: live/log
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages and download the models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q tensorflow==2.22.1 keras==3.16.0
+          gh release download models-v1 --pattern turkiye_live.zip
+          unzip -q turkiye_live.zip
+      - name: Try the models on an imaginary fire
+        run: |
+          python live/predict.py --at 36.93 31.47
+          rm demo/live.js
+      - name: Predict for the fires burning now
+        run: python live/predict.py
+      - name: Score earlier predictions
+        run: |
+          python live/score.py > score.txt
+          { echo '```'; cat score.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the predictions
+        working-directory: live/log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -q -m "Predictions of $(date -u +%F)"
+          git push -q
+      # The map is published even if a step above failed; the run is still marked as failed
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !cancelled() }}
         with:
           path: demo
       - id: publish
+        if: ${{ !cancelled() }}
         uses: actions/deploy-pages@v4
