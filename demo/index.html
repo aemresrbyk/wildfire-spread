@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Past wildfires in Türkiye: what a small U-Net predicted for the next day, and what really burned.">
 <title>Wildfire spread in Türkiye: prediction and reality</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
   :root { --ink:#1f2421; --soft:#5b645f; --line:#d9ddd6; --paper:#fbfbf8; --accent:#a63d00; }
   * { box-sizing:border-box; }
@@ -66,7 +66,7 @@
   <p><a href="https://github.com/aemresrbyk/wildfire-spread" data-t="code"></a></p>
 </aside>
 <div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="data.js"></script>
 <script src="live.js"></script>
 <script>
@@ -75,7 +75,7 @@ const TEXT = {
     page: "Wildfire spread in Türkiye: prediction and reality",
     title: "Where will the fire be tomorrow?",
     introPast: "Past wildfires in Türkiye. The model never saw the year of the fire it predicts here.",
-    introLive: "A fire seen by satellite in the last 24 hours. Nobody knows yet whether this prediction is right.",
+    introLive: "A fire seen by satellite the day before. Nobody knows yet whether this prediction is right.",
     introImaginary: "An imaginary fire, to try the model with today's weather.",
     warnTitle: "Research demo.", warn: "Do not use it during a real fire. In an emergency in Türkiye, call 112.",
     fire: "Fire", show: "Show", prev: "Previous day", next: "Next day",
@@ -87,6 +87,8 @@ const TEXT = {
     now: "Now", imaginary: "Imaginary",
     liveNone: t => `Last check: ${t}. No wildfire was seen in western and southern Türkiye.`,
     liveSome: (t, n) => `Last check: ${t}. Fires found: ${n}. They are at the top of the list.`,
+    liveOld: t => `Last check: ${t}. It is too old to say anything about today.`,
+    liveMissing: "The last daily check did not work, so nothing is known about fires burning now.",
     note: "One square is about 1 km. Fires are seen by the MODIS satellites, so small or cloud-covered fires can be missing.",
     code: "Code, method and results", zoomIn: "Zoom in", zoomOut: "Zoom out", osm: "contributors",
   },
@@ -94,7 +96,7 @@ const TEXT = {
     page: "Türkiye'de orman yangını yayılımı: tahmin ve gerçek",
     title: "Yangın yarın nerede olacak?",
     introPast: "Türkiye'deki geçmiş yangınlar. Model, burada tahmin ettiği yangının yılını eğitimde hiç görmedi.",
-    introLive: "Uydunun son 24 saatte gördüğü bir yangın. Bu tahminin doğru olup olmadığı henüz bilinmiyor.",
+    introLive: "Uydunun bir önceki gün gördüğü bir yangın. Bu tahminin doğru olup olmadığı henüz bilinmiyor.",
     introImaginary: "Modeli bugünün havasıyla denemek için hayali bir yangın.",
     warnTitle: "Araştırma amaçlıdır.", warn: "Gerçek bir yangında kullanmayın. Acil durumda 112'yi arayın.",
     fire: "Yangın", show: "Göster", prev: "Önceki gün", next: "Sonraki gün",
@@ -106,6 +108,8 @@ const TEXT = {
     now: "Şu an", imaginary: "Hayali",
     liveNone: t => `Son kontrol: ${t}. Türkiye'nin batısında ve güneyinde orman yangını görülmedi.`,
     liveSome: (t, n) => `Son kontrol: ${t}. Bulunan yangın sayısı: ${n}. Listenin en üstünde yer alıyorlar.`,
+    liveOld: t => `Son kontrol: ${t}. Bugün hakkında bir şey söylemek için çok eski.`,
+    liveMissing: "Son günlük kontrol çalışmadı; şu an yanan yangınlar hakkında bilgi yok.",
     note: "Bir kare yaklaşık 1 km'dir. Yangınları MODIS uyduları görür; küçük veya bulut altındaki yangınlar eksik olabilir.",
     code: "Kod, yöntem ve sonuçlar (İngilizce)", zoomIn: "Yakınlaştır", zoomOut: "Uzaklaştır", osm: "katkıda bulunanlar",
   },
@@ -195,9 +199,12 @@ function setLanguage(next) {
   map.attributionControl.remove();
   credit = map.attributionControl = L.control.attribution()
     .addAttribution(`&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> ${t("osm")}`).addTo(map);
-  if (window.LIVE_MADE && !LIVE.some(f => f.imaginary)) {
+  if (!window.LIVE_MADE) $("live").textContent = t("liveMissing");
+  else if (!LIVE.some(f => f.imaginary)) {
+    // "No wildfire was seen" may only be said by a fresh check that really found none
+    const old = window.LIVE.length > LIVE.length || Date.now() - new Date(window.LIVE_MADE) > 36 * 3600e3;
     const time = new Date(window.LIVE_MADE).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { dateStyle:"long", timeStyle:"short", timeZone:"Europe/Istanbul" });
-    $("live").textContent = LIVE.length ? t("liveSome")(time, LIVE.length) : t("liveNone")(time);
+    $("live").textContent = LIVE.length ? t("liveSome")(time, LIVE.length) : t(old ? "liveOld" : "liveNone")(time);
   }
 }
 
