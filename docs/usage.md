@@ -99,11 +99,13 @@ Every prediction on the map comes from a model that was not trained on the year 
 ## Predict for fires burning now
 
 ```bash
-python live/predict.py                   # fires seen in the last 24 hours
+python live/predict.py                   # fires seen on the last complete day
 python live/predict.py --at 36.93 31.47  # an imaginary fire, to try it
 ```
 
-GitHub does this every evening at about 21:40 in Türkiye ([`pages.yml`](../.github/workflows/pages.yml)), so you only need these commands to try it yourself.
+GitHub does this every day ([`pages.yml`](../.github/workflows/pages.yml)), so you only need these commands to try it yourself. The run is planned for 21:40 in Türkiye but often starts hours later. That does not change the predicted day: until 15:00 UTC the script still uses the fires of the day before and predicts the day after them, as in training.
+
+Install the exact versions the models are used with: `pip install -r live/requirements.txt`. A newer NumPy does not work with this TensorFlow.
 
 This needs `data/turkiye_static.npz` and `models/turkiye/`, but no account or key. Both are in `turkiye_live.zip` on the [releases page](https://github.com/aemresrbyk/wildfire-spread/releases): unzip it in the project folder. It covers 35.8-40.2 N, 26-37 E. Fires come from NASA FIRMS and weather from Open-Meteo, and the result appears at the top of the list in the map. Reload the page to see it.
 
@@ -113,9 +115,18 @@ This needs `data/turkiye_static.npz` and `models/turkiye/`, but no account or ke
 python live/score.py
 ```
 
-It looks up which pixels the satellites saw burning on the predicted day and compares the model with "same as today". The open satellite file goes back only 7 days, so run it at least every few days.
+It waits until the predicted day is over and its last satellite pass has arrived. Then it looks up which pixels the satellites saw burning on the predicted day and compares the model with "same as today". The open satellite file goes back only 7 days, so run it at least every few days.
 
 The inputs differ a little from those used in training: the weather is a forecast from another source, vegetation is a monthly average, and the drought and past-burn layers are empty. The accuracy of live predictions **has not been measured**. Do not use them during a real fire.
+
+## Run the tests
+
+```bash
+pip install -r live/requirements.txt
+python tests/test_live.py      # prints "ok", needs no internet, models or data
+```
+
+One of them takes the preprocessing out of notebook 05 and checks that the live script builds exactly the same input. GitHub runs them on every push.
 
 ## Use the models on other data
 

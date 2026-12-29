@@ -3,7 +3,7 @@
 name: Daily prediction and map
 on:
   schedule:
-    - cron: "40 18 * * *"      # 21:40 in Türkiye, after the afternoon pass of the satellites
+    - cron: "40 18 * * *"      # 21:40 in Türkiye, after the afternoon pass of the satellites. GitHub often starts hours later
   push:
     branches: [main]
     paths: [demo/**, live/**, .github/workflows/pages.yml]
@@ -33,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pip install -q tensorflow==2.22.1 keras==3.16.0
+          pip install -q -r live/requirements.txt
           gh release download models-v1 --pattern turkiye_live.zip
           unzip -q turkiye_live.zip
       - name: Try the models on an imaginary fire

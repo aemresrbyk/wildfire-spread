@@ -9,7 +9,7 @@ Clouds hide fires and this file does not say where it was cloudy, so a low score
 """
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 from satellite import ROOT, fire_pixels, load_static
@@ -18,8 +18,9 @@ SIZE = 64
 
 
 def add_what_burned(logs, static):
-    today = str(datetime.now(timezone.utc).date())
-    waiting = [p for p, log in logs.items() if "burned" not in log and log["target"] < today]    # only finished days
+    # Only finished days. 6 hours more, because the data of the last night pass comes later
+    today = str((datetime.now(timezone.utc) - timedelta(hours=6)).date())
+    waiting = [p for p, log in logs.items() if "burned" not in log and log["target"] < today]
     seen = fire_pixels(static, "7d") if waiting else {}
     for path in waiting:
         log = logs[path]

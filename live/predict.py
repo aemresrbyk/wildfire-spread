@@ -1,6 +1,6 @@
 """Predicts where the fires burning now in western and southern Türkiye may be tomorrow.
 
-    python live/predict.py                    fires seen by the MODIS satellites in the last 24 hours
+    python live/predict.py                    fires seen by the MODIS satellites on the last complete day
     python live/predict.py --at 36.93 31.47   an imaginary fire at this place, to try the script
 
 Every run except the imaginary ones is also saved in live/log/, so that live/score.py can check it later.
@@ -19,7 +19,7 @@ from pathlib import Path
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 import numpy as np
 import tensorflow as tf
-from satellite import download, fire_pixels, load_static
+from satellite import download, fire_pixels, load_static, observed_day
 
 ROOT = Path(__file__).resolve().parent.parent
 WEATHER = "https://api.open-meteo.com/v1/forecast"
@@ -47,7 +47,10 @@ def enlarge(values):
 
 
 def weather(north, west, step, today):
-    """Median weather of yesterday and today, and the forecast for tomorrow, in the units of the training data."""
+    """Median weather of the day before and today, and the weather of tomorrow, in the units of the training data.
+
+    today is the day the fires were seen, which is yesterday when GitHub starts the run after midnight.
+    """
     offsets = (np.arange(GRID) + 0.5) * SIZE / GRID * step
     points = [(north - a, west + b) for a in offsets for b in offsets]
     url = (f"{WEATHER}?latitude={','.join(f'{p[0]:.3f}' for p in points)}&longitude={','.join(f'{p[1]:.3f}' for p in points)}"
@@ -56,6 +59,8 @@ def weather(north, west, step, today):
     days = []
     for answer in json.loads(download(url)):
         h = {k: np.array(v, float).reshape(3, 24) for k, v in answer["hourly"].items() if k != "time"}
+        if any(np.isnan(v).any() for v in h.values()):
+            raise RuntimeError("the weather service left out some hours")    # would silently become average weather
         e = 611.2 * np.exp(17.67 * h["dew_point_2m"].mean(1) / (h["dew_point_2m"].mean(1) + 243.5))
         p = h["surface_pressure"].mean(1) * 100
         a = np.radians(h["wind_direction_10m"])
@@ -100,16 +105,20 @@ def main():
     args = parser.parse_args()
 
     static = load_static()
-    today = datetime.now(timezone.utc).date()
+    now = datetime.now(timezone.utc)
+    today = now.date() if args.at else observed_day(now)
     if args.at:
         r, c = int((static["north"] - args.at[0]) / static["step"]), int((args.at[1] - static["west"]) / static["step"])
         if not (0 <= r < static["elevation"].shape[0] and 0 <= c < static["elevation"].shape[1]):
             parser.error("this place is outside the map (35.8-40.2 N, 26-37 E)")
         fires = np.array([(r + a, c + b) for a in (0, 1) for b in (0, 1, 2)])
     else:
-        fires = fire_pixels(static, "24h", min_confidence=30)
+        days = fire_pixels(static, "48h", min_confidence=30)
+        if str(today) not in days:
+            raise SystemExit(f"the satellite file has no data for {today}: this does not mean that nothing burns")
+        fires = days[str(today)]
         fires = fires[static["landcover"][fires[:, 0], fires[:, 1]] <= 10]    # natural vegetation only
-    print(f"{len(fires)} burning pixels")
+    print(f"{len(fires)} burning pixels on {today}")
 
     config = json.load(open(ROOT / "models/turkiye/config.json"))
     models = [tf.keras.models.load_model(ROOT / f"models/turkiye/model_{i}.keras", compile=False) for i in (1, 2, 3)] if len(fires) else []
@@ -134,7 +143,7 @@ def main():
             "today": np.flatnonzero(burning).tolist(), "score": base64.b64encode(np.round(shown * 255).astype("uint8").tobytes()).decode()}]})
         print(f"{live[-1]['lat']} N, {live[-1]['lon']} E: {int(burning.sum())} pixels burning, {int((score > t).sum())} predicted for tomorrow, "
               f"wind tomorrow {wind:.1f} m/s")
-    made = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    made = now.isoformat(timespec="minutes")
     (ROOT / "demo/live.js").write_text(f"window.LIVE = {json.dumps(live)};\nwindow.LIVE_MADE = {json.dumps(made)};\n")
     if not args.at:
         log = ROOT / f"live/log/{today + timedelta(1)}.json"

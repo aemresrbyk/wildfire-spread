@@ -95,6 +95,7 @@ Validation AUC-PR, mean of 2 random starts. Each row adds one change to the row 
 | [Architecture](docs/architecture.md) | Data, preprocessing, the U-Net, loss, training, evaluation, saved files, and why each is built that way |
 | [Usage](docs/usage.md) | Running the notebooks on Colab or locally, loading the saved models, using them on other data |
 | [Background](docs/background.md) | Why the project exists, why these choices, how each step was done, what was learned, what comes next |
+| [Audit](docs/audit.md) | Faults found and fixed in December 2026, and what is still open |
 
 ## Notebooks
 
@@ -116,7 +117,7 @@ Notebook 3 saves the final model as `wildfire_models.zip`. Colab deletes it when
 
 The [map](https://aemresrbyk.github.io/wildfire-spread/) shows 14 past fires in Türkiye: today's fire, the prediction, and what really burned. It is available in Turkish and English. To see it on your own computer, run `python -m http.server 8000 --directory demo` and open http://localhost:8000.
 
-`python live/predict.py` predicts for fires burning now, from open satellite and weather data. `python live/score.py` later compares these predictions with what really burned. GitHub runs both every evening, adds new predictions to the map and keeps them on the [`live-log`](https://github.com/aemresrbyk/wildfire-spread/tree/live-log) branch. So far it was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
+`python live/predict.py` predicts for fires burning now, from open satellite and weather data. `python live/score.py` later compares these predictions with what really burned. GitHub runs both every day, adds new predictions to the map and keeps them on the [`live-log`](https://github.com/aemresrbyk/wildfire-spread/tree/live-log) branch. So far it was tried with an imaginary fire only, because nothing was burning in the area when it was written. [docs/usage.md](docs/usage.md) explains both.
 
 ## Repository layout
 
@@ -124,6 +125,7 @@ The [map](https://aemresrbyk.github.io/wildfire-spread/) shows 14 past fires in 
 notebooks/   the five notebooks, with their outputs
 demo/        map of past fires
 live/        prediction for fires burning now
+tests/       tests of the live scripts
 docs/        architecture, usage and background
 images/      figures used in this README
 models/      trained models (not in git, created by notebooks 3 and 5)
